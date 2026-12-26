@@ -19,6 +19,8 @@ Failure annotation: KNOWN_STABLE ids are the adjudicated stable failure set
 against current rubash master; they are reported as KNOWN, any other failure
 as NEW. Exit code is 0 when there are no NEW failures, 1 otherwise.
 """
+import argparse
+from datetime import datetime, timezone
 import importlib.util, json, os, re, subprocess, sys, tempfile, shutil
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -87,23 +89,29 @@ def run_one(shell, script, tmp_root):
 
 
 def main():
-    args = sys.argv[1:]
+    parser = argparse.ArgumentParser(allow_abbrev=False)
+    parser.add_argument("--target", choices=("gnu", "rubash", "niubash"))
+    parser.add_argument("--gnu", default=GNU)
+    parser.add_argument("--rubash", default=RUB)
+    parser.add_argument("--only")
+    parser.add_argument("--out")
+    parser.add_argument("--include-gnu", action="store_true")
+    parser.add_argument("--profile", choices=("debug", "release"),
+                        help="user-reported target build profile")
+    parser.add_argument("--commit-sha", help="user-reported full target source commit SHA")
+    args = parser.parse_args()
+    if args.commit_sha is not None and not re.fullmatch(r"(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64})", args.commit_sha):
+        parser.error("--commit-sha requires 40 or 64 hexadecimal digits")
 
-    def opt(name, default=None):
-        return args[args.index(name) + 1] if name in args else default
+    target = args.target or "rubash"
+    gnu = args.gnu
+    rub = {"gnu": gnu, "niubash": NIU, "rubash": args.rubash}[target]
+    outname = f"results-{target}.json" if args.target else "results.json"
+    outpath = args.out if args.out is not None else os.path.join(HERE, outname)
+    only = args.only
 
-    target = opt("--target")
-    gnu = opt("--gnu", GNU)
-    if target == "niubash":
-        rub, outname = NIU, "results-niubash.json"
-    elif target == "gnu":
-        rub, outname = gnu, "results-gnu.json"
-    else:
-        rub, outname = opt("--rubash", RUB), "results-rubash.json" if target else "results.json"
-    only = opt("--only")
-    outpath = opt("--out", os.path.join(HERE, outname))
-
-    cases = load_all_cases(include_gnu="--include-gnu" in args)
+    started = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    cases = load_all_cases(include_gnu=args.include_gnu)
     results = []
     tmp_root = tempfile.mkdtemp(prefix="diffrun-")
     npass = 0
@@ -129,7 +137,12 @@ def main():
         print(f"{tag} {cid} ({cat})")
     shutil.rmtree(tmp_root, ignore_errors=True)
     nfail = len(known_fail) + len(new_fail)
-    out = {"gnu": gnu, "rubash": rub, "total": len(results), "pass": npass, "fail": nfail,
+    out = {"target": target, "run_date_utc": started,
+           "profile": args.profile or "unknown",
+           "profile_source": "user-provided" if args.profile else "unknown",
+           "commit_sha": args.commit_sha or "unknown",
+           "commit_sha_source": "user-provided" if args.commit_sha else "unknown",
+           "gnu": gnu, "rubash": rub, "total": len(results), "pass": npass, "fail": nfail,
            "known_stable_failures": known_fail, "new_failures": new_fail, "results": results}
     with open(outpath, "w") as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
