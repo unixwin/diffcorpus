@@ -5,6 +5,9 @@
 每条用例的期望均由 runner 在运行时对 GNU bash 5.3.20 oracle 现场比对得出（无存储金标）；
 脚本内容与来源逐字一致（导入保真校验见 REPORT.md）。
 
+历史快照 `results.json`（audit release，279/306）与整合校验 `results-validate-rubash.json`
+（integration debug，304/306）的[来源与复核方法](README.md#历史结果的来源)。
+
 ## 领域分布（主语料）
 
 | 领域 | 条数 |
