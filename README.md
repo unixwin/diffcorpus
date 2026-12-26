@@ -92,7 +92,14 @@ PY
 ```
 
 未指定 `--target` 时 runner 默认写入 `results.json`。新跑测请用 `--out` 指定独立文件，
-并随结果记录目标、构建模式、被测源码提交 SHA 和跑测日期。
+避免覆盖历史快照。新结果顶层记录实际选择的 `target`（默认 `rubash`）和
+`run_date_utc`（ISO 8601 格式的 UTC 开始时间）。可用 `--profile debug` 或
+`--profile release` 填写 `profile`，用 `--commit-sha` 填写被测二进制对应的源码
+`commit_sha`（完整的 40 或 64 位十六进制提交号）。
+
+两项可独立省略，缺省时值及对应的 `profile_source` 或 `commit_sha_source` 均为
+`unknown`。手动提供的项标为 `user-provided`，仅检查格式，未核验二进制来源。
+runner 不根据路径或语料仓库的提交推断构建信息。
 
 ## 再生
 

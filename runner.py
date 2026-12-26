@@ -19,6 +19,8 @@ Failure annotation: KNOWN_STABLE ids are the adjudicated stable failure set
 against current rubash master; they are reported as KNOWN, any other failure
 as NEW. Exit code is 0 when there are no NEW failures, 1 otherwise.
 """
+import argparse
+from datetime import datetime, timezone
 import importlib.util, json, os, re, subprocess, sys, tempfile, shutil
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -86,6 +88,12 @@ def run_one(shell, script, tmp_root):
         shutil.rmtree(work, ignore_errors=True)
 
 
+def commit_sha(value):
+    if not re.fullmatch(r"(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64})", value):
+        raise argparse.ArgumentTypeError("expected 40 or 64 hexadecimal digits")
+    return value
+
+
 def main():
     args = sys.argv[1:]
 
@@ -103,6 +111,12 @@ def main():
     only = opt("--only")
     outpath = opt("--out", os.path.join(HERE, outname))
 
+    # Parse only build metadata. All other arguments retain the legacy semantics above.
+    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    parser.add_argument("--profile", choices=("debug", "release"))
+    parser.add_argument("--commit-sha", type=commit_sha)
+    metadata, _ = parser.parse_known_args(args)
+    started = datetime.now(timezone.utc).isoformat(timespec="seconds")
     cases = load_all_cases(include_gnu="--include-gnu" in args)
     results = []
     tmp_root = tempfile.mkdtemp(prefix="diffrun-")
@@ -129,7 +143,13 @@ def main():
         print(f"{tag} {cid} ({cat})")
     shutil.rmtree(tmp_root, ignore_errors=True)
     nfail = len(known_fail) + len(new_fail)
-    out = {"gnu": gnu, "rubash": rub, "total": len(results), "pass": npass, "fail": nfail,
+    out = {"target": target if target in ("gnu", "niubash") else "rubash",
+           "run_date_utc": started,
+           "profile": metadata.profile or "unknown",
+           "profile_source": "user-provided" if metadata.profile else "unknown",
+           "commit_sha": metadata.commit_sha or "unknown",
+           "commit_sha_source": "user-provided" if metadata.commit_sha else "unknown",
+           "gnu": gnu, "rubash": rub, "total": len(results), "pass": npass, "fail": nfail,
            "known_stable_failures": known_fail, "new_failures": new_fail, "results": results}
     with open(outpath, "w") as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
