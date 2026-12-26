@@ -65,11 +65,20 @@ class RunnerMetadata(unittest.TestCase):
         self.assertEqual(data["profile_source"], "unknown")
         self.assertEqual(data["commit_sha_source"], "user-provided")
 
+    def test_unknown_options_and_legacy_target_fallback(self):
+        self.cli("--target", "other", "--target", "gnu", "--future", "value",
+                 "--prof", "ignored", "--help", "--profile", "release")
+        data = json.loads((self.root / "results-rubash.json").read_text())
+        self.assertEqual(data["target"], "rubash")
+        self.assertEqual(data["rubash"], str(self.binary))
+        self.assertEqual(data["profile"], "release")
+
     def test_invalid_metadata_preserves_output(self):
         path = self.root / "results.json"
         path.write_text("original")
         for args in (("--profile", "fast"), ("--commit-sha", "123"),
-                     ("--commit-sha", "z" * 40), ("--profile",)):
+                     ("--commit-sha", "z" * 40), ("--profile",),
+                     ("--commit-sha",), ("--profile=bad",), ("--commit-sha=",)):
             with self.subTest(args=args):
                 self.cli(*args, status=2)
                 self.assertEqual(path.read_text(), "original")
